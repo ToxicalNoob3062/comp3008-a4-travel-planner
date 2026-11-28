@@ -166,4 +166,9 @@ describe("TimeWheel", () => {
     await userEvent.tab();
     expect(wheel("Minute")).toHaveFocus();
   });
+
+  it("the not-chosen row is blank, so no dashes show above the first value", () => {
+    renderWithMotion(<Wheel options={MINUTES} label="Minute" start="00" />);
+    expect(screen.queryByText("– –")).not.toBeInTheDocument();
+  });
 });

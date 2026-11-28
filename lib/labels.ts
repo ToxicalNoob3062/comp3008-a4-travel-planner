@@ -18,16 +18,19 @@ export function shiftLabel(mode: TimeMode, time: number): string {
 }
 
 /** Number of changes between vehicles, e.g. "1 transfer" or "No transfers". */
+export function transferCount(itinerary: Itinerary): number {
+  return Math.max(0, itinerary.legs.filter((leg) => leg.type === "ride").length - 1);
+}
+
 export function transfersLabel(itinerary: Itinerary): string {
-  const rides = itinerary.legs.filter((leg) => leg.type === "ride").length;
-  const transfers = Math.max(0, rides - 1);
+  const transfers = transferCount(itinerary);
   if (transfers === 0) return "No transfers";
   return transfers === 1 ? "1 transfer" : `${transfers} transfers`;
 }
 
-/** Total walking on the trip, e.g. "14 min walking". */
+/** Total walking on the trip, e.g. "14 min walk". */
 export function walkLabel(itinerary: Itinerary): string {
-  return itinerary.walkMinutes === 0 ? "No walking" : `${itinerary.walkMinutes} min walking`;
+  return itinerary.walkMinutes === 0 ? "No walking" : `${itinerary.walkMinutes} min walk`;
 }
 
 /** Why the pre-selected route is the recommended one, in plain words. */

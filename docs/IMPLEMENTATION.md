@@ -57,8 +57,9 @@ The Assignment 4 version that participants tested is kept on the `a4-baseline` b
 
 1. **Typable time with checks and a predictable default** (finding: P2, P3 and P4 hesitated at the time wheels;
    P3 was blocked because the minutes stayed empty after choosing 3 PM).
-   - The chosen value in each wheel's band is now a text box with a dashed underline (`TimeWheel`, the `<input>` with
-     `onType`). Click it and type, or keep scrolling and clicking the wheel as before.
+   - The chosen value in each wheel's band is now a text box (`TimeWheel`, the `<input>` with `onType`). Click it and
+     type, or keep scrolling and clicking the wheel as before. A typed value rolls the wheel from the current value to
+     the new one (no jump; instant with reduced motion). The "not chosen" row is blank.
    - What is typed is checked: digits only, hours 1–12, minutes 00–59. A wrong entry clears the value, turns red,
      and `WhenStep` shows the message under the time and beside the disabled Next button.
    - Choosing an hour sets the minutes to 00 if none were chosen (`plannerReducer`, `SET_FIELD`). A minute the user
@@ -70,7 +71,11 @@ The Assignment 4 version that participants tested is kept on the `a4-baseline` b
    - `ResultsScreen` lists the recommended route first; the others keep their time order below it.
    - The recommended card has a "Recommended" badge and the reason ("Arrives closest to 3:00 PM without being late",
      or "Leaves soonest after …" for Leave at), from `recommendedReason` in `lib/labels.ts`.
-   - Every card shows its transfers and total walking (`transfersLabel`, `walkLabel`) beside how early it arrives.
+   - Every card shows timing, transfers and walking as chips with icons, in the same order (`FactChip`,
+     `transfersLabel`, `walkLabel`), so they read as comparison facts rather than body text. Green marks the best value
+     (the recommended route's timing; "fewest" transfers / "least" walking only when the routes differ), following
+     the "make differences explicit" guideline for comparisons. The reason line is bold dark red with a star.
+     All chip colours pass WCAG AA (dark text on white, #1b5e20 on #e8f5e9).
    - Which route is recommended did not change (`lib/routing.ts` still picks it); only how it is shown.
 
 ## Motion

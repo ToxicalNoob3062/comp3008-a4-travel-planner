@@ -14,7 +14,7 @@ describe("route comparison labels", () => {
   });
 
   it("shows total walking time", () => {
-    expect(walkLabel(trip([walk], 14))).toBe("14 min walking");
+    expect(walkLabel(trip([walk], 14))).toBe("14 min walk");
     expect(walkLabel(trip([ride("39")], 0))).toBe("No walking");
   });
 

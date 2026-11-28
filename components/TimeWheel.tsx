@@ -45,6 +45,8 @@ const WHEEL_STEP_PX = 40; // mouse-wheel travel over the box that moves one valu
 export default function TimeWheel({ label, unit, side, options, value, onChange, pageStep = 5, describedBy, onError }: TimeWheelProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  /** True while the wheel is animating to a new value: the rows roll through the band and the box text steps aside. */
+  const [rolling, setRolling] = useState(false);
   /** Mouse-wheel travel over the box not yet turned into a step. */
   const wheelTravel = useRef(0);
   /** The row an animated scroll is heading to, or null when the wheel is not animating. */
@@ -89,19 +91,21 @@ export default function TimeWheel({ label, unit, side, options, value, onChange,
   const stopAnimating = () => {
     animatingTo.current = null;
     if (animationTimer.current) clearTimeout(animationTimer.current);
+    setRolling(false);
   };
 
   /** Chooses a row: the value changes straight away and the wheel scrolls to it. */
-  const select = (next: number, animate = true) => {
+  const select = (next: number) => {
     const list = listRef.current;
     const target = Math.min(options.length - 1, Math.max(0, next));
     if (list) {
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       stopAnimating();
-      if (!animate || reduceMotion || Math.round(list.scrollTop / ROW) === target) {
+      if (reduceMotion || Math.round(list.scrollTop / ROW) === target) {
         list.scrollTop = target * ROW;
       } else {
         animatingTo.current = target;
+        setRolling(true);
         // Safety net in case the browser never reports reaching the row.
         animationTimer.current = setTimeout(stopAnimating, 800);
         list.scrollTo({ top: target * ROW, behavior: "smooth" });
@@ -159,7 +163,8 @@ export default function TimeWheel({ label, unit, side, options, value, onChange,
       return;
     }
     setDraft({ text, base: options[match], error: null });
-    select(match, false);
+    // The wheel rolls from the current value to the typed one, so the change is visible (unless reduced motion is on).
+    select(match);
   };
 
   /** Leaving the box shows the value in its usual form (5 becomes 05 for minutes); a wrong entry stays visible. */
@@ -247,7 +252,7 @@ export default function TimeWheel({ label, unit, side, options, value, onChange,
       >
         {unit}
       </span>
-      {/* The chosen value is a text box, so it can be typed. A dashed underline shows it is editable. */}
+      {/* The chosen value is a text box, so it can be typed. The text cursor and the tip below say it is editable. */}
       <input
         type="text"
         inputMode="numeric"
@@ -268,9 +273,9 @@ export default function TimeWheel({ label, unit, side, options, value, onChange,
         onBlur={onBoxBlur}
         onKeyDown={onBoxKeyDown}
         onWheel={onBoxWheel}
-        className={`absolute top-[46px] z-[1] h-7 w-9 cursor-text border-b-2 border-dashed bg-transparent pr-0.5 text-right text-lg font-semibold tabular-nums text-ink outline-none placeholder:text-ink group-focus-within:text-brand hover:border-solid focus:border-solid ${
+        className={`absolute top-[46px] z-[1] h-7 w-9 cursor-text rounded bg-transparent pr-0.5 text-right text-lg font-semibold tabular-nums outline-none placeholder:text-ink ${
           side === "left" ? "left-[12px]" : "left-[10px]"
-        } ${error ? "border-[#d32f2f] text-[#d32f2f]" : "border-[#8a8a8f] focus:border-brand"}`}
+        } ${rolling ? "text-transparent caret-transparent" : error ? "text-[#d32f2f]" : "text-ink group-focus-within:text-brand"}`}
       />
       <div
         ref={listRef}
@@ -295,12 +300,13 @@ export default function TimeWheel({ label, unit, side, options, value, onChange,
               select(i);
             }}
             className={`flex cursor-pointer snap-center items-center justify-end pr-[58px] text-lg tabular-nums select-none ${
-              i === index ? "font-semibold text-transparent" : "text-[rgba(57,56,63,0.55)] hover:text-ink"
+              i === index ? (rolling ? "font-semibold text-ink group-focus-within:text-brand" : "font-semibold text-transparent") : "text-[rgba(57,56,63,0.55)] hover:text-ink"
             }`}
             style={{ height: ROW }}
           >
             {/* The chosen row is drawn by the text box on top of it. */}
-            {option === "" ? "– –" : option}
+            {/* The "not chosen" row is blank, so nothing odd shows above the first value. */}
+            {option === "" ? "" : option}
           </div>
         ))}
       </div>

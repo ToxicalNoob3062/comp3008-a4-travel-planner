@@ -4,18 +4,22 @@
 // Usability fix (P1 was overwhelmed by the choices; P3 asked what the difference was and why the third route was
 // selected first): the recommended route is listed first with a "Recommended" badge and the reason, and every
 // card shows its transfers and walking time so the routes can be compared at a glance.
-import type { Dispatch } from "react";
+import type { Dispatch, ReactNode } from "react";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import Button from "@mui/material/Button";
 import ChevronLeft from "@mui/icons-material/ChevronLeft";
 import ChevronRight from "@mui/icons-material/ChevronRight";
+import DirectionsWalk from "@mui/icons-material/DirectionsWalk";
+import Schedule from "@mui/icons-material/Schedule";
+import Star from "@mui/icons-material/Star";
+import SwapHoriz from "@mui/icons-material/SwapHoriz";
 import FadeUp from "@/components/motion/FadeUp";
 import LayoutMotion from "@/components/motion/LayoutMotion";
 import Pop from "@/components/motion/Pop";
 import SelectionHighlight from "@/components/motion/SelectionHighlight";
 import StepCard from "@/components/StepCard";
-import { recommendedReason, resultsTitle, shiftLabel, timingNote, transfersLabel, walkLabel } from "@/lib/labels";
+import { recommendedReason, resultsTitle, shiftLabel, timingNote, transferCount, transfersLabel, walkLabel } from "@/lib/labels";
 import { requestedTime, type Action, type PlannerState } from "@/lib/plannerReducer";
 import { formatDateShort, formatTime } from "@/lib/time";
 import { tripLink } from "@/lib/tripLink";
@@ -41,6 +45,13 @@ export default function ResultsScreen({ state, dispatch, onShift, onSend, onRese
   // The recommended route comes first; the others keep their time order below it.
   const best = state.results.find((r) => r.id === bestId);
   const routes = best ? [best, ...state.results.filter((r) => r.id !== bestId)] : state.results;
+  // Explicit differences: a fact is highlighted only on the route(s) that are best at it, and only when the routes differ.
+  const transfers = state.results.map(transferCount);
+  const walks = state.results.map((r) => r.walkMinutes);
+  const fewestTransfers = Math.min(...transfers);
+  const leastWalking = Math.min(...walks);
+  const transfersDiffer = new Set(transfers).size > 1;
+  const walksDiffer = new Set(walks).size > 1;
   const origin = state.acceptedStops.from?.stopName ?? state.from?.name ?? "";
 
   return (
@@ -125,7 +136,10 @@ export default function ResultsScreen({ state, dispatch, onShift, onSend, onRese
                       <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase">
                         Recommended
                       </span>
-                      <span className="text-[13px] font-medium text-ink">{recommendedReason(mode, time)}</span>
+                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-dark">
+                        <Star aria-hidden="true" sx={{ fontSize: 16 }} />
+                        {recommendedReason(mode, time)}
+                      </span>
                     </span>
                   ) : null}
                   <span className="text-base font-medium text-ink sm:text-lg">
@@ -134,13 +148,19 @@ export default function ResultsScreen({ state, dispatch, onShift, onSend, onRese
                   </span>
                   {/* Phone: room is left on the right of these two lines for the Explore button. */}
                   <span className="pr-24 text-[13px] text-muted sm:pr-0">{route.summary}</span>
-                  {/* Timing, transfers and walking: the three things that differ between routes. */}
-                  <span className="pr-24 text-[13px] sm:pr-0">
-                    <span className="font-medium text-[#1b5e20]">{timingNote(route, mode)}</span>
-                    <span className="text-muted">
-                      {" · "}
-                      {transfersLabel(route)} · {walkLabel(route)}
-                    </span>
+                  {/* Timing, transfers and walking as chips with icons, in the same order on every card, so they read as
+                      comparison facts and not as body text. Green marks the best value: the timing on the recommended route, and
+                      the fewest transfers / least walking when the routes differ. */}
+                  <span className="mt-1 flex flex-wrap gap-1 pr-24 sm:gap-1.5 sm:pr-0">
+                    <FactChip Icon={Schedule} best={recommended}>
+                      {timingNote(route, mode)}
+                    </FactChip>
+                    <FactChip Icon={SwapHoriz} best={transfersDiffer && transferCount(route) === fewestTransfers} bestNote="fewest">
+                      {transfersLabel(route)}
+                    </FactChip>
+                    <FactChip Icon={DirectionsWalk} best={walksDiffer && route.walkMinutes === leastWalking} bestNote="least">
+                      {walkLabel(route)}
+                    </FactChip>
                   </span>
                 </span>
               </label>
@@ -203,5 +223,20 @@ export default function ResultsScreen({ state, dispatch, onShift, onSend, onRese
       </div>
 
     </StepCard>
+  );
+}
+
+/** One comparison fact on a route card. Neutral: dark text on white. Best: dark green on light green (both above 7:1 contrast). */
+function FactChip({ Icon, best = false, bestNote, children }: { Icon: typeof Schedule; best?: boolean; bestNote?: string; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap sm:gap-1 sm:px-2 sm:text-[13px] ${
+        best ? "border-[#a5d6a7] bg-[#e8f5e9] text-[#1b5e20]" : "border-[#c9c9ce] bg-white text-ink"
+      }`}
+    >
+      <Icon aria-hidden="true" sx={{ fontSize: { xs: 14, sm: 16 } }} />
+      {children}
+      {best && bestNote ? <span className="font-medium">· {bestNote}</span> : null}
+    </span>
   );
 }

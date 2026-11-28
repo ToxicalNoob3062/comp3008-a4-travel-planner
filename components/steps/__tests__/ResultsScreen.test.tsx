@@ -44,10 +44,35 @@ describe("ResultsScreen: recommended route", () => {
     expect(screen.getByText("Arrives closest to 3:00 PM without being late")).toBeInTheDocument();
   });
 
-  it("shows transfers and walking time on every card", () => {
+  it("shows transfers and walking time on every card as separate facts", () => {
     const radios = renderResults();
     const card = (i: number) => within(radios[i].closest("label")!);
-    expect(card(0).getByText(/2 transfers · 14 min walking/)).toBeInTheDocument();
-    expect(card(2).getByText(/1 transfer · 9 min walking/)).toBeInTheDocument();
+    expect(card(0).getByText("2 transfers")).toBeInTheDocument();
+    expect(card(0).getByText("14 min walk")).toBeInTheDocument();
+    expect(card(2).getByText("1 transfer")).toBeInTheDocument();
+    expect(card(2).getByText("9 min walk")).toBeInTheDocument();
+  });
+
+  it("marks only the route that is best at a fact, when the routes differ", () => {
+    renderResults();
+    // Route b (listed third) has the fewest transfers and the least walking.
+    expect(screen.getAllByText("· fewest")).toHaveLength(1);
+    expect(screen.getAllByText("· least")).toHaveLength(1);
+    const radios = screen.getAllByRole("radio");
+    expect(within(radios[2].closest("label")!).getByText("· fewest")).toBeInTheDocument();
+  });
+
+  it("marks nothing as best when every route has the same transfers and walking", () => {
+    const same = results.map((r) => ({ ...r, legs: results[0].legs, walkMinutes: 12 }));
+    renderWithMotion(<ResultsScreen state={{ ...state, results: same }} dispatch={vi.fn()} onShift={vi.fn()} onSend={vi.fn()} onReset={vi.fn()} />);
+    expect(screen.queryByText("· fewest")).not.toBeInTheDocument();
+    expect(screen.queryByText("· least")).not.toBeInTheDocument();
+  });
+
+  it("only the recommended route's timing is shown in green", () => {
+    const radios = renderResults();
+    const chip = (i: number, text: RegExp) => within(radios[i].closest("label")!).getByText(text).closest("span");
+    expect(chip(0, /13 min early/)).toHaveClass("bg-[#e8f5e9]");
+    expect(chip(1, /43 min early/)).not.toHaveClass("bg-[#e8f5e9]");
   });
 });
