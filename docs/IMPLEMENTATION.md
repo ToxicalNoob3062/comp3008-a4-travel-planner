@@ -77,6 +77,12 @@ The Assignment 4 version that participants tested is kept on the `a4-baseline` b
      the "make differences explicit" guideline for comparisons. The reason line is bold dark red with a star.
      All chip colours pass WCAG AA (dark text on white, #1b5e20 on #e8f5e9).
    - Which route is recommended did not change (`lib/routing.ts` still picks it); only how it is shown.
+3. **Ride times vary a little** (found while testing v2: buses run every 15 minutes and the time shift buttons move
+   15 minutes, so the recommended route always arrived the same number of minutes early).
+   - Each ride now gets a small delay (buses 0–4 min, trains 0–1 min) from `delayMinutes` in `lib/routing.ts`. It is a
+     hash of the date, line, stop and departure time, not `Math.random`, so the same search always gives the same
+     answer and a test or video can be repeated. Departures are still checked so no route arrives late and no ride
+     leaves before the previous one arrives.
 
 ## Motion
 

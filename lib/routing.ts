@@ -9,6 +9,25 @@ const TRANSFER_MINUTES = 3;
 const MAX_RIDES = 3;
 const MAX_RESULTS = 3;
 const ALL_SERVICES: ServiceId[] = ["regular", "sto", "school", "event"];
+/** Most extra minutes a bus trip can take (traffic, busy stops). Trains stay within one minute of the timetable. */
+const MAX_BUS_DELAY = 4;
+const MAX_TRAIN_DELAY = 1;
+
+/**
+ * Small, repeatable variation in ride times, so trips do not all line up the same way. Without it, most lines run
+ * every 15 minutes, and "15 minutes earlier/later" gave exactly the same "N min early" every time.
+ * The variation is seeded from the date, line, stop and departure, so the same search always gives the same result
+ * (stable for demos and tests), but different searches differ.
+ */
+function delayMinutes(seed: string, max: number): number {
+  // FNV-1a hash of the seed text.
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0) % (max + 1);
+}
 
 /** One direct ride on a line between two of its stops. */
 interface Ride {
@@ -72,41 +91,63 @@ function findPaths(rides: Ride[], origin: string, destination: string): Ride[][]
   return paths;
 }
 
-/** Latest departure of this ride that arrives at or before `deadline`. */
-function latestDeparture(ride: Ride, deadline: number): number | null {
-  const limit = Math.min(deadline - ride.duration, ride.line.lastMinute);
-  const depart = limit - ((((limit - ride.phase) % ride.line.headway) + ride.line.headway) % ride.line.headway);
-  return depart >= ride.line.firstMinute ? depart : null;
+/** How long this departure of the ride takes on this date: the timetable time plus a small seeded delay. */
+function rideMinutes(ride: Ride, depart: number, date: string): number {
+  const max = ride.line.vehicle === "train" ? MAX_TRAIN_DELAY : MAX_BUS_DELAY;
+  return ride.duration + delayMinutes(`${date}|${ride.line.id}|${ride.from}|${depart}`, max);
 }
 
-/** Earliest departure of this ride at or after `from`. */
-function earliestDeparture(ride: Ride, from: number): number | null {
+/** Latest departure of this ride that arrives at or before `deadline`, with how long it takes. */
+function latestDeparture(ride: Ride, deadline: number, date: string): { depart: number; minutes: number } | null {
+  const limit = Math.min(deadline - ride.duration, ride.line.lastMinute);
+  let depart = limit - ((((limit - ride.phase) % ride.line.headway) + ride.line.headway) % ride.line.headway);
+  // A delayed departure may miss the deadline; then the one before it is the latest that makes it.
+  for (let tries = 0; tries < 4 && depart >= ride.line.firstMinute; tries++, depart -= ride.line.headway) {
+    const minutes = rideMinutes(ride, depart, date);
+    if (depart + minutes <= deadline) return { depart, minutes };
+  }
+  return null;
+}
+
+/** Earliest departure of this ride at or after `from`, with how long it takes. */
+function earliestDeparture(ride: Ride, from: number, date: string): { depart: number; minutes: number } | null {
   const start = Math.max(from, ride.line.firstMinute);
   const depart = start + ((((ride.phase - start) % ride.line.headway) + ride.line.headway) % ride.line.headway);
-  return depart <= ride.line.lastMinute && depart + ride.duration < 1440 ? depart : null;
+  if (depart > ride.line.lastMinute) return null;
+  const minutes = rideMinutes(ride, depart, date);
+  return depart + minutes < 1440 ? { depart, minutes } : null;
+}
+
+interface Schedule {
+  departs: number[];
+  /** Minutes each ride takes, delay included. */
+  minutes: number[];
 }
 
 /** Works out departure times for each ride in a path. Returns null when it cannot be done. */
-function schedule(path: Ride[], mode: "arrive" | "leave", time: number): number[] | null {
+function schedule(path: Ride[], mode: "arrive" | "leave", time: number, date: string): Schedule | null {
   const departs: number[] = new Array(path.length);
+  const minutes: number[] = new Array(path.length);
   if (mode === "arrive") {
     let deadline = time;
     for (let i = path.length - 1; i >= 0; i--) {
-      const depart = latestDeparture(path[i], deadline);
-      if (depart === null) return null;
-      departs[i] = depart;
-      deadline = depart - TRANSFER_MINUTES;
+      const found = latestDeparture(path[i], deadline, date);
+      if (found === null) return null;
+      departs[i] = found.depart;
+      minutes[i] = found.minutes;
+      deadline = found.depart - TRANSFER_MINUTES;
     }
   } else {
     let ready = time;
     for (let i = 0; i < path.length; i++) {
-      const depart = earliestDeparture(path[i], ready);
-      if (depart === null) return null;
-      departs[i] = depart;
-      ready = depart + path[i].duration + TRANSFER_MINUTES;
+      const found = earliestDeparture(path[i], ready, date);
+      if (found === null) return null;
+      departs[i] = found.depart;
+      minutes[i] = found.minutes;
+      ready = found.depart + found.minutes + TRANSFER_MINUTES;
     }
   }
-  return departs;
+  return { departs, minutes };
 }
 
 interface Endpoints {
@@ -118,7 +159,7 @@ interface Endpoints {
 
 function buildItinerary(
   path: Ride[],
-  departs: number[],
+  { departs, minutes }: Schedule,
   ends: Endpoints,
   request: SearchRequest,
   coords: (stopId: string) => [number, number],
@@ -145,12 +186,12 @@ function buildItinerary(
       fromStop: stopName(ride.from),
       toStop: stopName(ride.to),
       depart: departs[i],
-      arrive: departs[i] + ride.duration,
+      arrive: departs[i] + minutes[i],
       path: ride.stops.map(coords),
     };
     legs.push(leg);
   });
-  const lastRideArrival = departs[path.length - 1] + path[path.length - 1].duration;
+  const lastRideArrival = departs[path.length - 1] + minutes[path.length - 1];
   if (ends.to.walkMinutes > 0) {
     legs.push({
       type: "walk",
@@ -192,13 +233,13 @@ function findItineraries(request: SearchRequest, ends: Endpoints, services: Serv
     let time = request.mode === "arrive" ? request.time - ends.to.walkMinutes : request.time + ends.from.walkMinutes;
     // Take up to three departures of each path so the user has earlier/later options.
     for (let k = 0; k < 3; k++) {
-      const departs = schedule(path, request.mode, time);
-      if (!departs) break;
-      const itinerary = buildItinerary(path, departs, ends, request, coords, stopName);
+      const planned = schedule(path, request.mode, time, request.date);
+      if (!planned) break;
+      const itinerary = buildItinerary(path, planned, ends, request, coords, stopName);
       if (itinerary.leave < 0) break;
       found.set(itinerary.id, itinerary);
       const last = path.length - 1;
-      time = request.mode === "arrive" ? departs[last] + path[last].duration - 1 : departs[0] + 1;
+      time = request.mode === "arrive" ? planned.departs[last] + planned.minutes[last] - 1 : planned.departs[0] + 1;
     }
   }
 
