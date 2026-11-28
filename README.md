@@ -34,6 +34,10 @@ To run the production build instead: `npm run build`, then `npm start`.
 
 The map uses OpenStreetMap tiles, so the map views need an internet connection. Everything else works offline.
 
+### Optional: fal API
+
+The project includes the fal client (`@fal-ai/client`) and a server-only helper in `lib/fal.ts`. To use it, create a key at <https://fal.ai/dashboard/keys>, copy `.env.example` to `.env.local`, and set `FAL_KEY` there (on Vercel, add `FAL_KEY` as an environment variable instead). The key stays on the server: call fal from a route under `app/api`, never from browser code. Nothing in the app calls fal yet, so the app runs the same without a key.
+
 ## Where to begin the task
 
 Start on the first screen, **Plan a trip**, and press **Start planning**.
