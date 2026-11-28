@@ -2,7 +2,7 @@
 
 // Step 2: When. The user must choose "Arrive by" or "Leave at" first (nothing is pre-selected).
 // Only then do the date and time fields appear, and Next unlocks once they are valid.
-import type { Dispatch } from "react";
+import { useState, type Dispatch } from "react";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import AccessTime from "@mui/icons-material/AccessTime";
@@ -36,10 +36,17 @@ export default function WhenStep({ state, dispatch }: { state: PlannerState; dis
   const time = requestedTime(state);
   const complete = isWhenComplete(state);
 
+  // Messages from the hour and minute boxes when what was typed is not a valid time.
+  const [timeErrors, setTimeErrors] = useState<{ hour: string | null; minute: string | null }>({ hour: null, minute: null });
+  const timeError = timeErrors.hour ?? timeErrors.minute;
+
+  // The hint names exactly what is still missing, so a disabled Next is never a puzzle.
   let hint = "Choose Arrive by or Leave at to continue.";
   if (mode) {
     if (!isValidDate(date)) hint = "Choose a date to continue.";
-    else if (hour === "" || minute === "") hint = "Scroll to the hour and minutes to continue.";
+    else if (timeError) hint = timeError;
+    else if (hour === "") hint = "Type or scroll to the hour to continue.";
+    else if (minute === "") hint = "Type or scroll to the minutes to continue.";
     else if (!meridiem) hint = "Choose AM or PM to continue.";
   }
 
@@ -112,8 +119,8 @@ export default function WhenStep({ state, dispatch }: { state: PlannerState; dis
               onChange={(value) => dispatch({ type: "SET_FIELD", field: "date", value })}
             />
             <div role="group" aria-label="Time" className="flex items-start">
-              <TimeWheel describedBy="time-hint" label="Hour" unit="hour" side="left" options={HOURS} value={hour} pageStep={3} onChange={(value) => dispatch({ type: "SET_FIELD", field: "hour", value })} />
-              <TimeWheel describedBy="time-hint" label="Minute" unit="min" side="right" options={MINUTES} value={minute} onChange={(value) => dispatch({ type: "SET_FIELD", field: "minute", value })} />
+              <TimeWheel describedBy="time-hint" label="Hour" unit="hour" side="left" options={HOURS} value={hour} pageStep={3} onChange={(value) => dispatch({ type: "SET_FIELD", field: "hour", value })} onError={(message) => setTimeErrors((errors) => ({ ...errors, hour: message }))} />
+              <TimeWheel describedBy="time-hint" label="Minute" unit="min" side="right" options={MINUTES} value={minute} onChange={(value) => dispatch({ type: "SET_FIELD", field: "minute", value })} onError={(message) => setTimeErrors((errors) => ({ ...errors, minute: message }))} />
             </div>
             {/* One pill with two halves, in the same style as the date and time pills. */}
             <div role="group" aria-label="AM or PM" className="flex h-10 min-[372px]:mt-10">
@@ -142,18 +149,29 @@ export default function WhenStep({ state, dispatch }: { state: PlannerState; dis
 
           {/* The wheels point at this text for screen readers; it stays after the visible tip has faded away. */}
           <p id="time-hint" className="visually-hidden">
-            Scroll or swipe the wheel, type the number, or use the arrow keys.
+            Type the number, or use the arrow keys. You can also scroll or swipe the wheel.
           </p>
           <Pop className="-mt-2 sm:-mt-3">
           <Alert severity="info" icon={<KeyboardOutlined fontSize="small" />} sx={{ py: 0, fontSize: 13 }}>
             {/* The tip matches the device: touch screens swipe, a mouse and keyboard click and type. */}
-            <span className="pointer-coarse:hidden">Click a wheel, then scroll, type the number or use the arrow keys. You can also click a value directly.</span>
-            <span className="hidden pointer-coarse:inline">Swipe a wheel up or down, or tap a value.</span>
+            <span className="pointer-coarse:hidden">Click the hour or minutes and type the number, or scroll a wheel. Minutes start at 00.</span>
+            <span className="hidden pointer-coarse:inline">Tap the hour or minutes to type, or swipe a wheel up or down. Minutes start at 00.</span>
           </Alert>
           </Pop>
 
           {/* The system repeats the goal back in plain words so a wrong setting is noticed here.
               It is feedback on what the user just entered, so it stays. It pops again whenever the date or time changes. */}
+          {/* A wrong entry in the hour or minute box is explained right under the time, and stays until it is fixed. */}
+          <div aria-live="assertive" className="contents">
+            {timeError ? (
+              <Pop key={timeError} stay>
+                <Alert severity="error" sx={{ py: 0 }}>
+                  {timeError}
+                </Alert>
+              </Pop>
+            ) : null}
+          </div>
+
           <div aria-live="polite" className="contents">
             {complete && time !== null ? (
               <Pop key={`${mode}-${date}-${time}`} stay>

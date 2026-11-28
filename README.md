@@ -43,7 +43,7 @@ Start on the first screen, **Plan a trip**, and press **Start planning**.
 | Step&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | What to do | What happens |
 | --- | --- | --- |
 | 1.&nbsp;Where | Type `orleans` in **From** and pick **Place d'Orléans Dr**. Type `carl` in **To** and pick **Carleton University**. | Suggestions filter as you type. A map preview appears when both are chosen, and **Next** unlocks. |
-| 2.&nbsp;When | Choose **Arrive by**. Press **Choose date** and pick October 6, 2026 in the calendar. Click the **hour** wheel and scroll or type `5`, then the **min** wheel and `30` (or click a value directly; on a phone, swipe or tap), then press **PM**. | The date and time controls only appear after you choose Arrive by or Leave at. A sentence repeats the goal back. |
+| 2.&nbsp;When | Choose **Arrive by**. Press **Choose date** and pick October 6, 2026 in the calendar. Click the **hour** and type `5` (minutes fill in as 00), then click the **min** and type `30`, then press **PM**. You can also scroll the wheels or click a value (on a phone, swipe or tap). | The date and time controls only appear after you choose Arrive by or Leave at. Typing `13` for the hour shows an error. A sentence repeats the goal back. |
 | 3.&nbsp;Services | Leave the recommended services, press **Next**. | Each option is explained in plain language. |
 | 4.&nbsp;Review | Press **Find my routes**. | **Error path:** no stop is within the 10-minute walking limit of Place d'Orléans Dr. |
 | Recovery | Press **Use this stop** (or **Change start location instead**). | The search runs again with every other answer kept, and the results appear. |

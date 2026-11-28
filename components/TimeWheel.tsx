@@ -1,10 +1,13 @@
 "use client";
 
 // A scrollable "wheel" for picking one value, like the time picker on a phone.
-// Mouse / touch: scroll or drag, or click a value.
-// Keyboard: Tab to the wheel (it turns red while focused), then type the number (7, or 1 then 0 for 10),
-// or use the arrow keys, Page Up/Down, Home/End. Backspace clears it. Escape or Tab leaves the wheel.
-import { useEffect, useRef } from "react";
+// The chosen value in the middle band is a text box: click it and type the number (usability fix,
+// P2 and P4 expected to type or pick the time directly). What is typed is checked: digits only, and inside
+// the wheel's range. A wrong entry clears the value and reports a message through onError.
+// Mouse / touch: scroll or drag the wheel, or click a value above or below the band.
+// Keyboard: Tab to the box (the band turns red while focused), type the number, or use the arrow keys,
+// Page Up/Down, Home/End. Escape or Tab leaves.
+import { useEffect, useRef, useState } from "react";
 
 const ROW = 40; // height of one value, in px
 const VISIBLE = 3; // values shown at once
@@ -25,10 +28,25 @@ interface TimeWheelProps {
   pageStep?: number;
   /** Id of the text that explains how to use the wheel. */
   describedBy?: string;
+  /** Called with a message when the typed text is not a valid value, and with null once it is. */
+  onError?: (message: string | null) => void;
 }
 
-export default function TimeWheel({ label, unit, side, options, value, onChange, pageStep = 5, describedBy }: TimeWheelProps) {
+/** Text typed into the box, remembered together with the value it belongs to. */
+interface Draft {
+  text: string;
+  /** The value when this text was typed. If the value changes another way (scroll, click), the draft is dropped. */
+  base: string;
+  error: string | null;
+}
+
+const WHEEL_STEP_PX = 40; // mouse-wheel travel over the box that moves one value
+
+export default function TimeWheel({ label, unit, side, options, value, onChange, pageStep = 5, describedBy, onError }: TimeWheelProps) {
   const listRef = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  /** Mouse-wheel travel over the box not yet turned into a step. */
+  const wheelTravel = useRef(0);
   /** The row an animated scroll is heading to, or null when the wheel is not animating. */
   const animatingTo = useRef<number | null>(null);
   const animationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -36,6 +54,21 @@ export default function TimeWheel({ label, unit, side, options, value, onChange,
   const typed = useRef("");
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const index = Math.max(0, options.indexOf(value));
+  const choices = options.filter((option) => option !== "");
+  const rangeMessage = `${label} must be a number from ${choices[0]} to ${choices[choices.length - 1]}.`;
+  // A draft only counts while the value is still the one it was typed against.
+  const liveDraft = draft !== null && draft.base === value ? draft : null;
+  const error = liveDraft?.error ?? null;
+  const shown = liveDraft ? liveDraft.text : value;
+
+  // Tell the parent whenever the message changes, including when a scroll or click replaces a wrong entry.
+  const onErrorRef = useRef(onError);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  });
+  useEffect(() => {
+    onErrorRef.current?.(error);
+  }, [error]);
 
   // Keep the wheel lined up with the value (for example after an earlier/later search changes the time).
   // Skipped while an animated scroll is already on its way to that value.
@@ -59,13 +92,13 @@ export default function TimeWheel({ label, unit, side, options, value, onChange,
   };
 
   /** Chooses a row: the value changes straight away and the wheel scrolls to it. */
-  const select = (next: number) => {
+  const select = (next: number, animate = true) => {
     const list = listRef.current;
     const target = Math.min(options.length - 1, Math.max(0, next));
     if (list) {
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       stopAnimating();
-      if (reduceMotion || Math.round(list.scrollTop / ROW) === target) {
+      if (!animate || reduceMotion || Math.round(list.scrollTop / ROW) === target) {
         list.scrollTop = target * ROW;
       } else {
         animatingTo.current = target;
@@ -104,6 +137,66 @@ export default function TimeWheel({ label, unit, side, options, value, onChange,
     if (typingTimer.current) clearTimeout(typingTimer.current);
     typingTimer.current = setTimeout(() => (typed.current = ""), TYPING_PAUSE_MS);
     if (match !== -1) select(match);
+  };
+
+  /** Typing in the box: check the text, then choose the matching value or report what is wrong. */
+  const onType = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const text = event.target.value.trim();
+    if (text === "") {
+      setDraft({ text, base: "", error: null });
+      if (value !== "") onChange("");
+      return;
+    }
+    if (!/^\d+$/.test(text)) {
+      setDraft({ text, base: "", error: `Use digits only. ${rangeMessage}` });
+      if (value !== "") onChange("");
+      return;
+    }
+    const match = text.length <= 2 ? options.findIndex((option) => option !== "" && Number(option) === Number(text)) : -1;
+    if (match === -1) {
+      setDraft({ text, base: "", error: rangeMessage });
+      if (value !== "") onChange("");
+      return;
+    }
+    setDraft({ text, base: options[match], error: null });
+    select(match, false);
+  };
+
+  /** Leaving the box shows the value in its usual form (5 becomes 05 for minutes); a wrong entry stays visible. */
+  const onBoxBlur = () => {
+    if (!error) setDraft(null);
+  };
+
+  /** The mouse wheel over the box moves the wheel, as it does over the rest of the band. */
+  const onBoxWheel = (event: React.WheelEvent<HTMLInputElement>) => {
+    if (document.activeElement !== event.currentTarget) return;
+    wheelTravel.current += event.deltaY;
+    const steps = Math.trunc(wheelTravel.current / WHEEL_STEP_PX);
+    if (steps !== 0) {
+      wheelTravel.current -= steps * WHEEL_STEP_PX;
+      setDraft(null);
+      select(index + steps);
+    }
+  };
+
+  const onBoxKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      event.currentTarget.blur();
+      return;
+    }
+    const moves: Record<string, number> = {
+      ArrowDown: index + 1,
+      ArrowUp: index - 1,
+      PageDown: index + pageStep,
+      PageUp: index - pageStep,
+      Home: options[0] === "" ? 1 : 0,
+      End: options.length - 1,
+    };
+    if (event.key in moves) {
+      event.preventDefault();
+      setDraft(null);
+      select(moves[event.key]);
+    }
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -154,16 +247,37 @@ export default function TimeWheel({ label, unit, side, options, value, onChange,
       >
         {unit}
       </span>
-      <div
-        ref={listRef}
+      {/* The chosen value is a text box, so it can be typed. A dashed underline shows it is editable. */}
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={3}
         role="spinbutton"
-        tabIndex={0}
         aria-label={label}
         aria-describedby={describedBy}
-        aria-valuemin={Number(options.find((o) => o !== "") ?? 0)}
-        aria-valuemax={Number(options[options.length - 1])}
+        aria-invalid={error ? true : undefined}
+        aria-valuemin={Number(choices[0] ?? 0)}
+        aria-valuemax={Number(choices[choices.length - 1])}
         aria-valuenow={value === "" ? undefined : Number(value)}
         aria-valuetext={value === "" ? "Not chosen" : value}
+        placeholder="– –"
+        value={shown}
+        onChange={onType}
+        onFocus={(event) => event.currentTarget.select()}
+        onBlur={onBoxBlur}
+        onKeyDown={onBoxKeyDown}
+        onWheel={onBoxWheel}
+        className={`absolute top-[46px] z-[1] h-7 w-9 cursor-text border-b-2 border-dashed bg-transparent pr-0.5 text-right text-lg font-semibold tabular-nums text-ink outline-none placeholder:text-ink group-focus-within:text-brand hover:border-solid focus:border-solid ${
+          side === "left" ? "left-[12px]" : "left-[10px]"
+        } ${error ? "border-[#d32f2f] text-[#d32f2f]" : "border-[#8a8a8f] focus:border-brand"}`}
+      />
+      <div
+        ref={listRef}
+        // The box in the band is the control screen readers and Tab use; the list is for pointer and touch.
+        aria-hidden="true"
+        tabIndex={-1}
+        data-testid={`${label}-wheel`}
         onScroll={onScroll}
         onKeyDown={onKeyDown}
         // A wheel, touch or drag by the user takes over from any animated scroll.
@@ -176,12 +290,16 @@ export default function TimeWheel({ label, unit, side, options, value, onChange,
           <div
             key={option}
             aria-hidden="true"
-            onClick={() => select(i)}
+            onClick={() => {
+              setDraft(null);
+              select(i);
+            }}
             className={`flex cursor-pointer snap-center items-center justify-end pr-[58px] text-lg tabular-nums select-none ${
-              i === index ? "font-semibold text-ink group-focus-within:text-brand" : "text-[rgba(57,56,63,0.55)] hover:text-ink"
+              i === index ? "font-semibold text-transparent" : "text-[rgba(57,56,63,0.55)] hover:text-ink"
             }`}
             style={{ height: ROW }}
           >
+            {/* The chosen row is drawn by the text box on top of it. */}
             {option === "" ? "– –" : option}
           </div>
         ))}

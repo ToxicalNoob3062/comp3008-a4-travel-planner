@@ -51,6 +51,20 @@ The screens, wording and order follow the Figma prototype. These are the differe
 12. **Animation was added** to show what changed (screen slides, progress bar, message boxes). See Motion below.
 13. **Up-front tips fade out after 5 seconds.** Feedback on something the user did stays on screen.
 
+## Changes after the usability study (v2)
+
+The Assignment 4 version that participants tested is kept on the `a4-baseline` branch. These changes are on `v2`.
+
+1. **Typable time with checks and a predictable default** (finding: P2, P3 and P4 hesitated at the time wheels;
+   P3 was blocked because the minutes stayed empty after choosing 3 PM).
+   - The chosen value in each wheel's band is now a text box with a dashed underline (`TimeWheel`, the `<input>` with
+     `onType`). Click it and type, or keep scrolling and clicking the wheel as before.
+   - What is typed is checked: digits only, hours 1–12, minutes 00–59. A wrong entry clears the value, turns red,
+     and `WhenStep` shows the message under the time and beside the disabled Next button.
+   - Choosing an hour sets the minutes to 00 if none were chosen (`plannerReducer`, `SET_FIELD`). A minute the user
+     already picked is kept.
+   - The disabled-Next hint names the missing part ("Type or scroll to the minutes to continue.").
+
 ## Motion
 
 Animation is used to show what changed, not for decoration. Every effect is its own small component in
@@ -111,7 +125,8 @@ npm test
 | `motion/__tests__/smallEffects.test.tsx` | `ScaleIn`, `DropIn` (opens from above, fades out and reports closing, marks fresh contents) and `SelectionHighlight` (one highlight, on the selected item only). |
 | `motion/__tests__/tokens.test.ts` | Guard rails on the timing values (leaving is faster than arriving, nothing longer than 0.6 s, and so on). |
 | `__tests__/AnimatedCheckbox.test.tsx` | Pre-checked boxes do not animate, ticking plays the celebration, keyboard works, the tick is hidden from screen readers. |
-| `__tests__/TimeWheel.test.tsx` | Nothing chosen at first, typing one or two digits, arrow/Home/End/Page keys, limits, Backspace, Escape, click, scroll. |
+| `__tests__/TimeWheel.test.tsx` | Nothing chosen at first, the typable box, range and digit checks with messages, arrow/Home/End/Page keys, limits, deleting, Escape, click, scroll, one Tab stop per wheel. |
+| `lib/__tests__/plannerReducer.test.ts` | Minutes default to 00 once an hour is chosen, a chosen minute is kept, hour + AM/PM completes the time. |
 
 Shared helpers are in `test/motion.tsx` (`renderWithMotion`, `waitUntilSettled`, `timeToVisible`).
 
@@ -133,9 +148,10 @@ Shared helpers are in `test/motion.tsx` (`renderWithMotion`, `waitUntilSettled`,
 - When the screen changes, focus moves to the new heading. When a search fails, focus moves to the error.
 - Errors, hints, the goal sentence and the sent confirmation are announced to screen readers (`aria-live` / `role="alert"`).
 - The date opens with Enter, Space or the down arrow, and the calendar is fully keyboard operable. The hour and minute wheels
-  are spin buttons. A wheel is grey normally and turns red with an outline while it has focus. When focused, type the
-  number (7, or 1 then 0 for 10) and the wheel scrolls to it; Up/Down change the value, Page Up/Down jump,
-  Home/End go to the first and last value, Backspace clears it, and Escape or Tab leaves the wheel.
+  are text boxes with the spin button role (one Tab stop each). A wheel is grey normally and turns red with an outline while
+  it has focus. Type the number and the wheel scrolls to it; Up/Down change the value, Page Up/Down jump,
+  Home/End go to the first and last value, deleting the text clears it, and Escape or Tab leaves. A wrong entry is
+  marked `aria-invalid` and its message is announced.
 - Arrive by / Leave at and the route list are real radio groups. AM/PM buttons report their pressed state.
 - The maps have a text description, and the same route is always available as a text list of steps.
 - Colour is never the only signal (selected items also have a check mark, a radio dot or a label).

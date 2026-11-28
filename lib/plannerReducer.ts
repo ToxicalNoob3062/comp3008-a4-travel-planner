@@ -101,6 +101,11 @@ export function plannerReducer(state: PlannerState, action: Action): PlannerStat
     case "SET_MODE":
       return { ...state, ...cleared, mode: action.mode };
     case "SET_FIELD":
+      // Once an hour is chosen, the minutes start at 00 instead of staying empty (usability fix: P3 was
+      // blocked by empty minutes after picking "3 PM"). A minute the user already chose is kept.
+      if (action.field === "hour" && action.value !== "" && state.minute === "") {
+        return { ...state, ...cleared, hour: action.value, minute: "00" };
+      }
       return { ...state, ...cleared, [action.field]: action.value };
     case "SET_MERIDIEM":
       return { ...state, ...cleared, meridiem: action.meridiem };
