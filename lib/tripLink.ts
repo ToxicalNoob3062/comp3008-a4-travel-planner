@@ -5,7 +5,7 @@ import type { SavedTrip } from "./types";
 type LinkTrip = Omit<SavedTrip, "createdAt">;
 
 export function tripLink(trip: LinkTrip): string {
-  return `/trip/${trip.code}?d=${encodeURIComponent(JSON.stringify(trip))}`;
+  return `/v1/trip/${trip.code}?d=${encodeURIComponent(JSON.stringify(trip))}`;
 }
 
 /** Reads a route back out of the link. Returns null if the data is missing or not a route. */

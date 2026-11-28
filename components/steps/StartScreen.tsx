@@ -19,7 +19,7 @@ export default function StartScreen({ onStart }: { onStart: () => void }) {
       <FadeUp decorative className="flex flex-col items-center gap-3 overflow-hidden rounded-xl bg-[#fdecee] pt-6 pb-4 sm:pt-7 sm:pb-5">
         {/* The picture keeps its shape and shrinks with the screen; the labels are placed by percentage so they move with it. */}
         <div className="relative aspect-[520/170] w-[520px] max-w-[calc(100%-24px)]">
-          <Image src="/img/hero-map.svg" alt="" width={520} height={170} priority className="h-full w-full" />
+          <Image src="/v1/img/hero-map.svg" alt="" width={520} height={170} priority className="h-full w-full" />
           <div className="absolute top-[75%] left-[17.7%] origin-top-left scale-[0.8] rounded-lg bg-white sm:scale-100 px-2.5 py-1.5 shadow-[0_1px_4px_rgba(0,0,0,0.1)]">
             <p className="text-xs font-semibold text-[#212121]">Location A</p>
             <p className="text-[11px] text-[#737373]">Start</p>

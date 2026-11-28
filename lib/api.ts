@@ -6,7 +6,7 @@ let placesRequest: Promise<Place[]> | null = null;
 
 /** Loads every place once (GET /api/places) and reuses the list for the rest of the visit. */
 export function fetchPlaces(): Promise<Place[]> {
-  placesRequest ??= fetch("/api/places")
+  placesRequest ??= fetch("/v1/api/places")
     .then((response) => {
       if (!response.ok) throw new Error("Could not load places");
       return response.json() as Promise<{ places: Place[] }>;
@@ -32,7 +32,7 @@ export function filterPlaces(places: Place[], query: string): Place[] {
 
 export async function searchRoutes(request: SearchRequest): Promise<SearchResponse> {
   try {
-    const response = await fetch("/api/routes", {
+    const response = await fetch("/v1/api/routes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
@@ -57,7 +57,7 @@ export interface SendTripRequest {
 
 export async function sendTrip(request: SendTripRequest): Promise<{ ok: true; code: string } | { ok: false; message: string }> {
   try {
-    const response = await fetch("/api/trips", {
+    const response = await fetch("/v1/api/trips", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),

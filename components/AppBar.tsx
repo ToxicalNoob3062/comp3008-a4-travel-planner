@@ -18,7 +18,7 @@ export default function AppBar() {
         onClick={() => window.dispatchEvent(new Event(RESTART_EVENT))}
         className="press focus-ring -mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-[#f5f5f6] sm:gap-3"
       >
-        <Image src="/img/logo-ring.svg" alt="" width={36} height={36} priority className="size-8 sm:size-9" />
+        <Image src="/v1/img/logo-ring.svg" alt="" width={36} height={36} priority className="size-8 sm:size-9" />
         <p className="text-lg whitespace-nowrap sm:text-xl">
           <span className="font-bold text-brand">OC Transpo</span>
           <span aria-hidden="true" className="text-ink">{"  |  "}</span>
