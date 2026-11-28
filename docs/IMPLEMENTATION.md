@@ -64,6 +64,14 @@ The Assignment 4 version that participants tested is kept on the `a4-baseline` b
    - Choosing an hour sets the minutes to 00 if none were chosen (`plannerReducer`, `SET_FIELD`). A minute the user
      already picked is kept.
    - The disabled-Next hint names the missing part ("Type or scroll to the minutes to continue.").
+2. **Recommended route first, with the reason, and easier comparison** (finding: P1 was "overwhelmed by choices" on the
+   results; P3 asked what the difference between the routes was and why the third one was selected first. The
+   "closest to" text was already on that card in Assignment 4, so the explanation existed but was not noticed).
+   - `ResultsScreen` lists the recommended route first; the others keep their time order below it.
+   - The recommended card has a "Recommended" badge and the reason ("Arrives closest to 3:00 PM without being late",
+     or "Leaves soonest after …" for Leave at), from `recommendedReason` in `lib/labels.ts`.
+   - Every card shows its transfers and total walking (`transfersLabel`, `walkLabel`) beside how early it arrives.
+   - Which route is recommended did not change (`lib/routing.ts` still picks it); only how it is shown.
 
 ## Motion
 
@@ -126,6 +134,8 @@ npm test
 | `motion/__tests__/tokens.test.ts` | Guard rails on the timing values (leaving is faster than arriving, nothing longer than 0.6 s, and so on). |
 | `__tests__/AnimatedCheckbox.test.tsx` | Pre-checked boxes do not animate, ticking plays the celebration, keyboard works, the tick is hidden from screen readers. |
 | `__tests__/TimeWheel.test.tsx` | Nothing chosen at first, the typable box, range and digit checks with messages, arrow/Home/End/Page keys, limits, deleting, Escape, click, scroll, one Tab stop per wheel. |
+| `steps/__tests__/ResultsScreen.test.tsx` | The recommended route is listed first and selected, one badge with its reason, transfers and walking on every card. |
+| `lib/__tests__/labels.test.ts` | Transfer counting (walks ignored), walking time, the recommended reason for Arrive by and Leave at. |
 | `lib/__tests__/plannerReducer.test.ts` | Minutes default to 00 once an hour is chosen, a chosen minute is kept, hour + AM/PM completes the time. |
 
 Shared helpers are in `test/motion.tsx` (`renderWithMotion`, `waitUntilSettled`, `timeToVisible`).

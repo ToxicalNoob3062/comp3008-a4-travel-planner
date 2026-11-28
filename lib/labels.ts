@@ -16,3 +16,23 @@ export function resultsTitle(mode: TimeMode, time: number): string {
 export function shiftLabel(mode: TimeMode, time: number): string {
   return `${mode === "arrive" ? "Arrive by" : "Leave at"} ${formatTime(time)}`;
 }
+
+/** Number of changes between vehicles, e.g. "1 transfer" or "No transfers". */
+export function transfersLabel(itinerary: Itinerary): string {
+  const rides = itinerary.legs.filter((leg) => leg.type === "ride").length;
+  const transfers = Math.max(0, rides - 1);
+  if (transfers === 0) return "No transfers";
+  return transfers === 1 ? "1 transfer" : `${transfers} transfers`;
+}
+
+/** Total walking on the trip, e.g. "14 min walking". */
+export function walkLabel(itinerary: Itinerary): string {
+  return itinerary.walkMinutes === 0 ? "No walking" : `${itinerary.walkMinutes} min walking`;
+}
+
+/** Why the pre-selected route is the recommended one, in plain words. */
+export function recommendedReason(mode: TimeMode, time: number): string {
+  return mode === "arrive"
+    ? `Arrives closest to ${formatTime(time)} without being late`
+    : `Leaves soonest after ${formatTime(time)}`;
+}

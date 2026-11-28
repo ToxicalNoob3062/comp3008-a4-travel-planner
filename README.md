@@ -47,7 +47,7 @@ Start on the first screen, **Plan a trip**, and press **Start planning**.
 | 3.&nbsp;Services | Leave the recommended services, press **Next**. | Each option is explained in plain language. |
 | 4.&nbsp;Review | Press **Find my routes**. | **Error path:** no stop is within the 10-minute walking limit of Place d'Orléans Dr. |
 | Recovery | Press **Use this stop** (or **Change start location instead**). | The search runs again with every other answer kept, and the results appear. |
-| Results | The 4:30 PM → 5:28 PM route is already selected. Try **Arrive by 5:15 PM**, pick another route, or press **Explore route** (**Explore** on a phone). | Results update. The popup lists every walk, bus and train. |
+| Results | The 4:30 PM → 5:28 PM route is listed first, already selected, with a **Recommended** badge and the reason. Each card shows its transfers and walking time. Try **Arrive by 5:15 PM**, pick another route, or press **Explore route** (**Explore** on a phone). | Results update. The popup lists every walk, bus and train. |
 | Finish | In the popup press **Send to my phone** (or **Trip preview** first for the map). On a phone these are **Send** and **Preview**. | A confirmation with a reference code appears. **See what was sent** opens the saved route. |
 
 Other things to try:

@@ -1,6 +1,9 @@
 "use client";
 
 // Results: on-time routes, with the one closest to the requested time already selected.
+// Usability fix (P1 was overwhelmed by the choices; P3 asked what the difference was and why the third route was
+// selected first): the recommended route is listed first with a "Recommended" badge and the reason, and every
+// card shows its transfers and walking time so the routes can be compared at a glance.
 import type { Dispatch } from "react";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
@@ -12,7 +15,7 @@ import LayoutMotion from "@/components/motion/LayoutMotion";
 import Pop from "@/components/motion/Pop";
 import SelectionHighlight from "@/components/motion/SelectionHighlight";
 import StepCard from "@/components/StepCard";
-import { resultsTitle, shiftLabel, timingNote } from "@/lib/labels";
+import { recommendedReason, resultsTitle, shiftLabel, timingNote, transfersLabel, walkLabel } from "@/lib/labels";
 import { requestedTime, type Action, type PlannerState } from "@/lib/plannerReducer";
 import { formatDateShort, formatTime } from "@/lib/time";
 import { tripLink } from "@/lib/tripLink";
@@ -35,6 +38,9 @@ export default function ResultsScreen({ state, dispatch, onShift, onSend, onRese
   const sentRoute = send.status === "sent" ? state.results.find((r) => r.id === send.itineraryId) : undefined;
   // The first result in arrive-by order is the earliest; the pre-selected "closest" one is the best match.
   const bestId = mode === "arrive" ? state.results[state.results.length - 1]?.id : state.results[0]?.id;
+  // The recommended route comes first; the others keep their time order below it.
+  const best = state.results.find((r) => r.id === bestId);
+  const routes = best ? [best, ...state.results.filter((r) => r.id !== bestId)] : state.results;
   const origin = state.acceptedStops.from?.stopName ?? state.from?.name ?? "";
 
   return (
@@ -87,8 +93,9 @@ export default function ResultsScreen({ state, dispatch, onShift, onSend, onRese
       <LayoutMotion>
       <fieldset className="flex flex-col gap-2 sm:gap-3" aria-busy={busy}>
         <legend className="visually-hidden">Choose a route</legend>
-        {state.results.map((route, i) => {
+        {routes.map((route, i) => {
           const selected = route.id === state.selectedId;
+          const recommended = route.id === bestId;
           return (
             // Route cards arrive one after another, so the list reads top to bottom.
             <FadeUp
@@ -112,15 +119,28 @@ export default function ResultsScreen({ state, dispatch, onShift, onSend, onRese
                   onChange={() => dispatch({ type: "SELECT_ROUTE", id: route.id })}
                 />
                 <span className="flex flex-col gap-0.5">
+                  {recommended ? (
+                    // The badge and its reason answer "why is this one selected?" before the user has to ask.
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pr-24 sm:pr-0">
+                      <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase">
+                        Recommended
+                      </span>
+                      <span className="text-[13px] font-medium text-ink">{recommendedReason(mode, time)}</span>
+                    </span>
+                  ) : null}
                   <span className="text-base font-medium text-ink sm:text-lg">
                     Leave {formatTime(route.leave)} <span aria-hidden="true">→</span>
                     <span className="visually-hidden">, </span> Arrive {formatTime(route.arrive)}
                   </span>
                   {/* Phone: room is left on the right of these two lines for the Explore button. */}
                   <span className="pr-24 text-[13px] text-muted sm:pr-0">{route.summary}</span>
-                  <span className="pr-24 text-[13px] font-medium text-[#1b5e20] sm:pr-0">
-                    {timingNote(route, mode)}
-                    {route.id === bestId ? (mode === "arrive" ? ` · closest to ${formatTime(time)}` : " · arrives first") : ""}
+                  {/* Timing, transfers and walking: the three things that differ between routes. */}
+                  <span className="pr-24 text-[13px] sm:pr-0">
+                    <span className="font-medium text-[#1b5e20]">{timingNote(route, mode)}</span>
+                    <span className="text-muted">
+                      {" · "}
+                      {transfersLabel(route)} · {walkLabel(route)}
+                    </span>
                   </span>
                 </span>
               </label>
